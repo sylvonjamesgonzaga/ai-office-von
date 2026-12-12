@@ -1,0 +1,6 @@
+{
+  "Manager": ["openrouter/nvidia/nemotron-3.5-lightning:free", "free-ai/mistral"],
+  "Planner": ["openrouter/nvidia/nemotron-3-ultra-550b-a55b:free", "openrouter/openrouter/free"],
+  "Builder": ["openrouter/inclusionai/ling-3.2-flash:free", "free-ai/qwen3-coder", "auto/coding:free"],
+  "Reviewer": ["free-ai/deepseek-r1", "auto/best-free"]
+}

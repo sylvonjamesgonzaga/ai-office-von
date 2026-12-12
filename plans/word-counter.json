@@ -1,0 +1,17 @@
+{
+  "summary": "Ship a small, dependable word-count CLI with docs and tests.",
+  "assignments": [
+    {
+      "title": "Write the wc CLI",
+      "brief": "Write wc.mjs, a Node.js 22+ ESM CLI with no dependencies: `node wc.mjs <file...>` prints lines, words and characters per file plus a total row when more than one file. Flags: -l, -w, -c to show only those counts, -h/--help for usage. Errors: missing file, directory given, unreadable file -> message on stderr, exit code 1, continue with other files. Give the full file."
+    },
+    {
+      "title": "Write tests for the CLI",
+      "brief": "Write wc.test.mjs using node:test and node:assert that runs `node wc.mjs` as a child process. Cover: single file counts, multiple files with total, -l/-w/-c flags, empty file, file without trailing newline, unicode text, missing file (exit 1, stderr message), --help. Create fixtures in a temp dir inside the test. Give the full file."
+    },
+    {
+      "title": "Write the README",
+      "brief": "Write README.md for a dependency-free Node.js word-count CLI named wc.mjs: what it does, requirements (Node 22+), usage with examples for one file, several files, and the -l/-w/-c/--help flags, exit codes, and how to run the tests with `node --test`. Plain language, short."
+    }
+  ]
+}

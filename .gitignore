@@ -1,0 +1,14 @@
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+.company-token
+.office-settings.json
+
+# Made while the office runs
+results/
+logs/
+workspace/
+toolbox.json
+model-stats.json
+node_modules/

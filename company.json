@@ -1,0 +1,118 @@
+{
+  "adviser": {
+    "label": "Opus",
+    "engine": "claude",
+    "model": "opus",
+    "fallback": [
+      "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "auto/best-free"
+    ]
+  },
+  "lead": {
+    "label": "Sonnet",
+    "engine": "claude",
+    "model": "sonnet",
+    "fallback": [
+      "free-ai/deepseek-r1",
+      "auto/best-free"
+    ]
+  },
+  "departments": [
+    {
+      "id": "engineering",
+      "name": "Engineering",
+      "about": "code, scripts, debugging, tests",
+      "lead": {
+        "agent": "engineering-senior-developer",
+        "label": "Senior Dev",
+        "engine": "claude",
+        "model": "haiku",
+        "fallback": [
+          "auto/best-free",
+          "openrouter/openrouter/free"
+        ]
+      }
+    },
+    {
+      "id": "research",
+      "name": "Research & Planning",
+      "about": "analysis, plans, architecture, summaries, checklists",
+      "lead": {
+        "agent": "project-manager-senior",
+        "label": "Senior PM",
+        "engine": "claude",
+        "model": "haiku",
+        "fallback": [
+          "auto/best-free",
+          "openrouter/openrouter/free"
+        ]
+      }
+    },
+    {
+      "id": "content",
+      "name": "Content",
+      "about": "documentation, copy, plain-language writing",
+      "lead": {
+        "agent": "marketing-content-creator",
+        "label": "Content Lead",
+        "engine": "claude",
+        "model": "haiku",
+        "fallback": [
+          "auto/best-free",
+          "openrouter/openrouter/free"
+        ]
+      }
+    }
+  ],
+  "workers": [
+    {
+      "id": "qwen-coder",
+      "department": "engineering",
+      "model": "free-ai/qwen3-coder",
+      "skill": "writing and fixing code"
+    },
+    {
+      "id": "deepseek-r1",
+      "department": "engineering",
+      "model": "free-ai/deepseek-r1",
+      "skill": "reasoning, math, debugging, edge cases"
+    },
+    {
+      "id": "nemotron-ultra",
+      "department": "research",
+      "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "skill": "planning, architecture, long-form writing"
+    },
+    {
+      "id": "nemotron-lightning",
+      "department": "research",
+      "model": "openrouter/nvidia/nemotron-3.5-lightning:free",
+      "skill": "fast drafts, summaries, checklists"
+    },
+    {
+      "id": "mistral",
+      "department": "content",
+      "model": "free-ai/mistral",
+      "skill": "documentation and plain-language writing"
+    },
+    {
+      "id": "gemma",
+      "department": "content",
+      "model": "openrouter/google/gemma-4-31b-it:free",
+      "skill": "general tasks (slow)"
+    }
+  ],
+  "spareModels": [
+    "groq/openai/gpt-oss-120b",
+    "auto/coding:free",
+    "openrouter/openrouter/free",
+    "auto/best-free"
+  ],
+  "toolbox": {
+    "enabled": true,
+    "model": "sonnet",
+    "vault": "",
+    "reportsFolder": "02-Projects/ai-office/reports",
+    "note": "Sonnet uses your Claude Code connectors, plugins, skills and agents. Read-only tools run directly; anything that changes something waits for your OK in the office."
+  }
+}
