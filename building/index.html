@@ -183,6 +183,52 @@
   .md pre { background: #151a28; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow: auto; }
   .md pre code { background: none; padding: 0; }
 
+  /* Bots & keys, opened over the building like the report */
+  .bots-view { position: absolute; inset: 14px; z-index: 31; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 20px 50px #000b; }
+  .bots-view[hidden] { display: none; }
+  .bots-view > header { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .bots-view > header h2 { margin: 0; font-size: 15px; }
+  .bots-view > header .sum { color: var(--muted); font-size: 12.5px; flex: 1; }
+  .bots-view > header button { padding: 7px 11px; font-size: 12.5px; }
+  .paid-switch { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: #c9cdd8; cursor: pointer; }
+  .paid-switch.on { color: var(--orange); }
+  .bots-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px minmax(0, 1fr); }
+  .prov-list { border-right: 1px solid var(--line); overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+  .prov-list h3 { margin: 10px 8px 4px; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  .prov-list button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; color: #c9cdd8; padding: 8px 9px; font-weight: 600; font-size: 13px; }
+  .prov-list button[aria-current="true"] { background: #2b3247; color: var(--text); }
+  .prov-list button .n { margin-left: auto; font-size: 11.5px; color: var(--amber); font-weight: 700; }
+  .prov-list .dot.ready { background: var(--green); } .prov-list .dot.problem { background: var(--red); }
+  .prov { overflow: auto; padding: 14px 20px 24px; }
+  .prov h3 { margin: 0 0 4px; font-size: 17px; }
+  .prov .note { margin: 0 0 10px; color: #c9cdd8; font-size: 13px; max-width: 70ch; }
+  .prov .warn { margin: 0 0 12px; padding: 8px 11px; border-radius: 8px; background: #2a2116; border: 1px solid #ff9b3d88; color: #f3d3b0; font-size: 13px; max-width: 70ch; }
+  .prov .err { color: var(--red); font-size: 13px; margin: 8px 0; }
+  .keyrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .keyrow input { font: 13px ui-monospace, Consolas, monospace; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: min(360px, 100%); }
+  .keyrow input:focus-visible, .model-tools input:focus-visible, .mrow select:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .keyrow .saved { font: 12.5px ui-monospace, Consolas, monospace; color: var(--green); }
+  .keyrow a, .prov a { color: var(--amber); font-size: 12.5px; }
+  .keyrow button { padding: 8px 11px; font-size: 12.5px; }
+  .model-tools { display: flex; gap: 10px; align-items: center; margin: 6px 0 6px; font-size: 12.5px; color: var(--muted); }
+  .model-tools input { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; width: 220px; }
+  .model-tools button { padding: 6px 10px; font-size: 12px; margin-left: auto; }
+  .mlist { border-top: 1px solid var(--line); }
+  .mrow { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 170px; gap: 12px; align-items: center; padding: 7px 4px; border-bottom: 1px solid #ffffff10; font-size: 13px; }
+  .mrow.on { background: #5fcf8f0d; }
+  .mrow .nm { min-width: 0; }
+  .mrow .nm b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mrow .nm small { display: block; color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mrow select { font: inherit; font-size: 12.5px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 5px 6px; }
+  .tag-free, .tag-paid { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; }
+  .tag-free { background: #5fcf8f22; color: var(--green); } .tag-paid { background: #ff9b3d26; color: var(--orange); }
+  .switch { position: relative; width: 38px; height: 22px; padding: 0; border-radius: 99px; background: #3a4258; }
+  .switch::after { content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #c9cdd8; transition: left .15s; }
+  .switch[aria-checked="true"] { background: var(--green); } .switch[aria-checked="true"]::after { left: 19px; background: #fff; }
+  .paid-switch .switch[aria-checked="true"] { background: var(--orange); }
+  .prov details { margin-top: 14px; } .prov details summary { cursor: pointer; color: var(--amber); font-size: 13px; }
+  @media (max-width: 1100px) { .bots-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); } .prov-list { align-content: flex-start; max-height: 40%; } .prov-list { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); } .prov-list h3 { display: none; } .prov-list button { width: auto; } .mrow { grid-template-columns: 44px minmax(0, 1fr) auto; } .mrow select { grid-column: 2 / 4; justify-self: start; } }
+
   .tool-ask { font-size: 13px; margin: 6px 0; }
   .tool-ask code { display: block; margin-top: 3px; font-size: 11.5px; color: #c9cdd8; background: #1b1f2b; border-radius: 6px; padding: 5px 7px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 7em; overflow: auto; }
   .tb-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12.5px; color: var(--muted); }
@@ -229,10 +275,18 @@
     <span class="count" id="cTasks" title="Open tasks"><span class="dot pending"></span><span class="lbl">Open tasks</span> <b>0</b></span>
     <span class="spacer"></span>
     <button type="button" class="ghost tool" id="namesBtn" aria-pressed="false">Show names</button>
+    <button type="button" class="ghost tool" id="botsBtn">Bots &amp; keys</button>
     <button type="button" class="ghost tool" id="reportBtn" disabled>Last report</button>
   </div>
   <div class="stage" id="stage"><div class="scene" id="scene"></div>
     <div class="card-pop" id="botCard" role="dialog" aria-labelledby="botName" hidden></div>
+    <section class="bots-view" id="botsView" role="dialog" aria-labelledby="botsTitle" hidden>
+      <header><h2 id="botsTitle">Bots &amp; keys</h2><span class="sum" id="botsSum"></span>
+        <label class="paid-switch" id="paidWrap"><button type="button" class="switch" role="switch" id="paidSwitch" aria-checked="false" aria-describedby="paidHint"></button>Allow paid models</label>
+        <span hidden id="paidHint">Paid models cost money every time they work. Off by default.</span>
+        <button type="button" id="botsClose">Close</button></header>
+      <div class="bots-body"><nav class="prov-list" id="provList" aria-label="AI providers"></nav><div class="prov" id="provPane"></div></div>
+    </section>
     <section class="report-view" id="reportView" role="dialog" aria-labelledby="reportTitle" hidden>
       <header><h2 id="reportTitle">Report</h2>
         <button type="button" class="ghost" id="reportCopy">Copy</button>
@@ -340,9 +394,9 @@ function roomDesigns() {
     { name: 'Departments', rooms: [
       { id: 'engineering', dept: 'engineering', title: 'Engineering', bg: plateBg('server-room'), seats: [eL.seat, e1.seat, e2.seat],
         items: [...RACKS.map(([x, y], i) => [rack(i), x, y, 30 + i]), [S.r('network-cabinet', 68, 100), 12.2, 65.5, 40], [S.r('crash-cart', 55, 80), 88, 68, 68], ...eL.items, ...e1.items, ...e2.items] },
-      { id: 'research', dept: 'research', title: 'Research & Planning', bg: officeBg('spring'), seats: [{ x: 46, y: 81, dir: 'rear-right', z: 84 }, r1.seat, r2.seat],
+      { id: 'research', dept: 'research', season: 'spring', title: 'Research & Planning', bg: officeBg('spring'), seats: [{ x: 46, y: 81, dir: 'rear-right', z: 84 }, r1.seat, r2.seat],
         items: [...r1.items, ...r2.items, [whiteboard, 52, 77, 77], [whiteboard, 80.5, 57.5, 57], [S.snake('spring'), 43.2, 37.9], [S.monstera('spring'), 20, 66]] },
-      { id: 'content', dept: 'content', title: 'Content', bg: officeBg('valentine'), seats: [cL.seat, c1.seat, c2.seat],
+      { id: 'content', dept: 'content', season: 'valentine', title: 'Content', bg: officeBg('valentine'), seats: [cL.seat, c1.seat, c2.seat],
         items: [...cL.items, ...c1.items, ...c2.items, ...cafeSet(), [S.monstera('valentine'), 88, 65], [S.money('valentine'), 14, 63], [S.printer, 85.4, 56.8]] },
     ] },
     { name: 'Ground', no: 'G', rooms: [
@@ -467,6 +521,25 @@ function partition() { // glass wall with a doorway on the room's left edge, and
   return svg
 }
 
+// More bots than desks: put extra standing desks on free floor, away from the
+// other desks and the furniture, as close to the room's own desks as possible.
+function addDesks(r, count) {
+  while (r.seats.length < count) {
+    const cx = r.seats.reduce((a, s) => a + s.x, 0) / r.seats.length, cy = r.seats.reduce((a, s) => a + s.y, 0) / r.seats.length
+    let best = null
+    for (let y = 48; y <= 86; y += 2) for (let x = 18; x <= 86; x += 2) {
+      if (!insideFloor(x, y) || !insideFloor(x + 4, y - 4)) continue
+      if (r.seats.some(s => Math.hypot(s.x - x, (s.y - y) * 1.4) < 10)) continue
+      if (r.items.some(([, ix, iy]) => Math.hypot(ix - x, (iy - y) * 1.4) < 8)) continue
+      const d = Math.hypot(x - cx, y - cy)
+      if (!best || d < best.d) best = { x, y, d }
+    }
+    const spot = best || { x: 40 + (r.seats.length * 7) % 40, y: 62 + (r.seats.length * 5) % 20 }
+    const desk = desk1(spot.x + 1.4, spot.y, r.season)
+    r.items.push(...desk.items); r.seats.push(desk.seat)
+  }
+}
+
 function build(state) {
   scene.textContent = ''
   for (const o of [boxes, people]) for (const k of Object.keys(o)) delete o[k]
@@ -492,6 +565,8 @@ function build(state) {
   const seatsOf = { 'ceo-office': ['ceo'], 'lead-office': ['lead'], 'adviser-office': ['adviser'] }
   const workers = Object.values(state.rooms).filter(r => r.role === 'Worker')
   for (const f of floors) for (const r of f.rooms) if (r.dept) seatsOf[r.id] = [`${r.dept}-lead`, ...workers.filter(w => w.department === r.dept).map(w => w.id)]
+
+  for (const f of floors) for (const r of f.rooms) if (r.dept) addDesks(r, (seatsOf[r.id] || []).length)
 
   floors.forEach((f, i) => {
     f.rooms.forEach((r, k) => {
@@ -733,7 +808,7 @@ function renderCard() {
   const row = (k, v) => { if (v) dl.append(el('dt', '', k), el('dd', '', v)) }
   row('Status', STATUS_WORDS[r.status] || r.status)
   row('Doing', r.line)
-  if (pid !== 'ceo') row('Model', r.model === 'human' ? '' : `${r.model}${/claude|opus|sonnet|haiku/i.test(r.model || '') ? ' (Pro plan)' : ' (free)'}`)
+  if (pid !== 'ceo') row('Model', r.model === 'human' ? '' : modelLabel(r.model, r.role))
   if (r.agent) row('Persona', r.agent.replace(/-/g, ' '))
   if (r.skill) row('Good at', r.skill)
   const st = r.role === 'Worker' && stats[r.model]
@@ -871,7 +946,16 @@ const FINAL = ['done', 'failed', 'needs-work']
 const STEP_NAMES = ['Brief', 'Work', 'Check', 'Done']
 const STEP_OF = { pending: -1, briefing: 0, working: 1, redo: 1, review: 2, done: 3, 'needs-work': 3, failed: 3 }
 const TASK_WORDS = { pending: 'waiting to start', briefing: 'lead is writing the brief', working: 'working', review: 'lead is checking it', redo: 'sent back, redoing it', done: 'approved', 'needs-work': 'did not pass review', failed: 'could not be done' }
-const shortModel = m => String(m || '').replace(/^(free-ai|openrouter|groq|auto)\//, '').replace(/:free$/, '')
+const shortModel = m => String(m || '').replace(/^[a-z]+::/, '').replace(/^(free-ai|openrouter|groq|auto)\//, '').replace(/:free$/, '')
+function modelLabel(ref, role) {
+  ref = String(ref || '')
+  if (role !== 'Worker' && /^(claude|opus|sonnet|haiku)/i.test(ref)) return `${ref} (your Claude plan)`
+  const i = ref.indexOf('::'), pid = i === -1 ? 'omniroute' : ref.slice(0, i), model = i === -1 ? ref : ref.slice(i + 2)
+  const p = settings?.providers.find(x => x.id === pid)
+  const bot = settings?.bots.find(b => b.ref === ref)
+  const cost = pid === 'claude' ? 'your Claude plan' : bot?.paid || p?.free === 'none' ? 'paid' : 'free'
+  return `${model} on ${p?.name.replace(/ \(.*\)$/, '') || pid} (${cost})`
+}
 function renderTasks() {
   const pane = $('pane-tasks'); pane.textContent = ''
   for (const d of departments) {
@@ -991,6 +1075,170 @@ function renderToolbox() {
   pane.append(el('p', '', `${(tb.plugins || []).length} plugins: ${(tb.plugins || []).join(', ') || '—'}`))
   pane.append(el('p', '', `${tb.agents || 0} agents Sonnet can call as helpers, including the department leads.`))
 }
+// ------------------------------------------------ Bots & keys
+let settings = null, provSel = 'claude', modelFilter = '', keyBusy = false
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? { headers: { 'X-Company-Token': TOKEN } }
+    : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Company-Token': TOKEN }, body: JSON.stringify(body) })
+  const data = await res.json().catch(() => ({}))
+  return { ok: res.ok, data }
+}
+async function loadSettings() { const r = await api('/settings'); if (r.ok) { settings = r.data; renderBots() } }
+let botsFocus = null, provError = {}
+function openBots() { botsFocus = document.activeElement; $('botsView').hidden = false; loadSettings(); $('botsClose').focus() }
+function closeBots() { $('botsView').hidden = true; botsFocus?.focus?.({ preventScroll: true }) }
+$('botsBtn').onclick = openBots
+$('botsClose').onclick = closeBots
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('botsView').hidden) closeBots() })
+$('paidSwitch').onclick = async () => {
+  const allow = !settings?.allowPaid
+  if (allow && !confirm('Allow paid models?\n\nPaid models cost money every time they work. You still choose each one yourself; nothing paid turns on by itself.')) return
+  const r = await api('/settings/paid', { allow })
+  if (r.ok) { settings = r.data; renderBots() }
+}
+const provState = p => p.kind === 'claude' ? 'ready' : provError[p.id] ? 'problem' : p.keyless ? (p.models ? 'ready' : '') : p.hasKey ? (p.models ? 'ready' : '') : ''
+function renderBots() {
+  if (!settings) return
+  const on = settings.bots.filter(b => b.on)
+  $('botsSum').textContent = `${on.length} bot${on.length === 1 ? '' : 's'} at work${settings.busy ? ' · the team is working: changes wait until the run is done' : ''}`
+  $('paidSwitch').setAttribute('aria-checked', settings.allowPaid)
+  $('paidWrap').classList.toggle('on', settings.allowPaid)
+  const list = $('provList'); list.textContent = ''
+  const groups = [['Free', settings.providers.filter(p => p.free !== 'none')], ['Paid', settings.providers.filter(p => p.free === 'none')]]
+  for (const [title, ps] of groups) {
+    list.append(el('h3', '', title))
+    for (const p of ps) {
+      const b = el('button'); b.type = 'button'
+      b.setAttribute('aria-current', p.id === provSel)
+      const n = on.filter(x => x.provider === p.id).length
+      b.append(el('span', `dot ${provState(p)}`), document.createTextNode(p.name), el('span', 'n', n ? String(n) : ''))
+      b.onclick = () => { provSel = p.id; modelFilter = ''; renderBots() }
+      list.append(b)
+    }
+  }
+  renderProvider()
+}
+function renderProvider() {
+  const pane = $('provPane'); pane.textContent = ''
+  const p = settings.providers.find(x => x.id === provSel) || settings.providers[0]
+  pane.append(el('h3', '', p.name))
+  if (p.note) pane.append(el('p', 'note', p.note))
+  if (p.warn) pane.append(el('p', 'warn', p.warn))
+  if (p.free === 'none' && !settings.allowPaid) pane.append(el('p', 'warn', 'This provider is paid. You can save a key now, but its models stay locked until you turn on "Allow paid models" at the top.'))
+
+  // the key
+  if (p.kind !== 'claude' && !p.keyless) {
+    const row = el('div', 'keyrow')
+    const inp = el('input'); inp.type = 'password'; inp.autocomplete = 'off'; inp.spellcheck = false
+    inp.placeholder = p.hasKey ? 'Paste a new key to replace it' : 'Paste your API key'
+    inp.setAttribute('aria-label', `${p.name} API key`)
+    const save = el('button', '', p.hasKey ? 'Replace key' : 'Save key'); save.type = 'button'
+    save.onclick = async () => {
+      if (!inp.value.trim()) { inp.focus(); return }
+      keyBusy = true; save.disabled = true; save.textContent = 'Checking…'
+      const r = await api('/settings/key', { provider: p.id, key: inp.value.trim() })
+      keyBusy = false
+      if (r.ok) { settings = r.data; provError[p.id] = r.data.errorFor === p.id ? r.data.error : '' } else provError[p.id] = r.data.error || 'Could not save the key.'
+      renderBots()
+    }
+    inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') save.click() })
+    if (p.hasKey) row.append(el('span', 'saved', `Saved: ${p.masked}`))
+    row.append(inp, save)
+    if (p.hasKey) {
+      const del = el('button', 'ghost', 'Remove key'); del.type = 'button'
+      del.onclick = async () => {
+        if (!confirm(`Remove the ${p.name} key from this PC? Its bots stop working until you add a key again.`)) return
+        const r = await api('/settings/key', { provider: p.id, key: '' })
+        if (r.ok) { settings = r.data; provError[p.id] = '' ; renderBots() }
+      }
+      row.append(del)
+    }
+    if (p.signup) { const a = el('a', '', p.free === 'none' ? 'Get a key' : 'Get a free key'); a.href = p.signup; a.target = '_blank'; a.rel = 'noopener'; row.append(a) }
+    pane.append(row)
+    pane.append(el('p', 'note', 'The key is kept only on this PC, in the office\'s .env file, which is never uploaded. This page only ever shows its first and last letters.'))
+  } else if (p.keyless) {
+    const row = el('div', 'keyrow')
+    const b = el('button', '', p.models ? 'Check again' : 'Connect'); b.type = 'button'
+    b.onclick = () => refreshModels(p, b)
+    row.append(b)
+    if (p.signup) { const a = el('a', '', 'Download'); a.href = p.signup; a.target = '_blank'; a.rel = 'noopener'; row.append(a) }
+    pane.append(row)
+  }
+  if (provError[p.id]) pane.append(el('p', 'err', provError[p.id]))
+
+  // the models
+  const ms = p.models?.list || []
+  if (!p.models) {
+    if (p.kind !== 'claude' && (p.hasKey || p.keyless)) { const b = el('button', 'ghost', 'Load the model list'); b.type = 'button'; b.onclick = () => refreshModels(p, b); pane.append(b) }
+    else if (!p.keyless) pane.append(el('p', 'empty', 'Save a key to see this provider\'s models.'))
+    return
+  }
+  const free = ms.filter(m => m.free), paid = ms.filter(m => !m.free)
+  const tools = el('div', 'model-tools')
+  if (ms.length > 8) {
+    const q = el('input'); q.type = 'search'; q.placeholder = 'Find a model'; q.value = modelFilter; q.setAttribute('aria-label', 'Find a model')
+    q.oninput = () => { modelFilter = q.value; drawLists() }
+    tools.append(q)
+  }
+  tools.append(el('span', '', `${free.length} free${paid.length ? `, ${paid.length} paid` : ''}${p.models.at ? ` · list from ${new Date(p.models.at).toLocaleDateString()}` : ''}`))
+  if (p.kind !== 'claude') { const b = el('button', 'ghost', 'Refresh'); b.type = 'button'; b.onclick = () => refreshModels(p, b); tools.append(b) }
+  pane.append(tools)
+  const freeBox = el('div', 'mlist'), paidBox = el('div', 'mlist')
+  pane.append(freeBox)
+  let det = null
+  if (paid.length) {
+    det = el('details'); det.append(el('summary', '', `${p.id === 'omniroute' ? 'Models that may cost money' : 'Paid models'} (${paid.length})${settings.allowPaid ? '' : ', locked'}`))
+    if (!settings.allowPaid) det.append(el('p', 'note', 'Turn on "Allow paid models" at the top to switch these on. Each costs money when it works.'))
+    det.append(paidBox); pane.append(det)
+    if (p.free === 'none') det.open = true
+  }
+  function drawLists() {
+    const f = modelFilter.trim().toLowerCase()
+    const match = m => !f || `${m.id} ${m.name}`.toLowerCase().includes(f)
+    // bots that are on come first
+    const onFirst = l => [...l].sort((a, b) => (botFor(p, b)?.on ? 1 : 0) - (botFor(p, a)?.on ? 1 : 0))
+    freeBox.textContent = ''; paidBox.textContent = ''
+    for (const m of onFirst(free).filter(match)) freeBox.append(modelRow(p, m))
+    for (const m of onFirst(paid).filter(match)) paidBox.append(modelRow(p, m))
+    if (!freeBox.children.length) freeBox.append(el('p', 'empty', f ? 'No free model matches.' : 'This provider has no free models.'))
+  }
+  drawLists()
+}
+const refOf = (p, m) => p.id === 'omniroute' ? m.id : `${p.id}::${m.id}`
+const botFor = (p, m) => settings.bots.find(b => b.ref === refOf(p, m))
+async function refreshModels(p, btn) {
+  btn.disabled = true; btn.textContent = 'Loading…'
+  const r = await api('/settings/models', { provider: p.id })
+  if (r.ok) { settings = r.data; provError[p.id] = r.data.errorFor === p.id ? r.data.error : '' } else provError[p.id] = r.data.error
+  renderBots()
+}
+function modelRow(p, m) {
+  const bot = botFor(p, m), on = !!bot?.on
+  const locked = !m.free && !settings.allowPaid
+  const row = el('div', `mrow${on ? ' on' : ''}`)
+  const sw = el('button', 'switch'); sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', on)
+  sw.setAttribute('aria-label', `${m.name || m.id}: ${on ? 'at work' : 'off'}`)
+  sw.disabled = (locked && !on) || settings.busy
+  if (locked && !on) sw.title = 'Paid model: turn on "Allow paid models" first'
+  const dept = bot?.department || m.dept
+  sw.onclick = () => setBot(p, m, { on: !on, department: dept })
+  const nm = el('div', 'nm'); nm.append(el('b', '', m.name || m.id))
+  const sub = [m.name !== m.id ? m.id : '', bot?.on ? `works as ${bot.id}` : '', m.context ? `${Math.round(m.context / 1000)}k context` : '', m.description].filter(Boolean).join(' · ')
+  nm.append(el('small', '', sub)); nm.title = [m.id, m.description].filter(Boolean).join('\n')
+  const cost = el('span', m.free ? 'tag-free' : 'tag-paid', p.kind === 'claude' ? 'Your plan' : m.free ? 'Free' : p.id === 'omniroute' ? 'May cost' : 'Paid')
+  const sel = el('select'); sel.setAttribute('aria-label', `Department for ${m.name || m.id}`)
+  for (const d of settings.departments) { const o = el('option', '', d.name); o.value = d.id; o.selected = d.id === dept; sel.append(o) }
+  sel.disabled = settings.busy
+  sel.onchange = () => setBot(p, m, { department: sel.value })
+  row.append(sw, nm, cost, sel)
+  return row
+}
+async function setBot(p, m, change) {
+  const r = await api('/settings/bot', { provider: p.id, model: m.id, ...change })
+  if (r.ok) { settings = r.data; provError[p.id] = '' } else provError[p.id] = r.data.error || 'Could not change that bot.'
+  renderBots()
+}
+
 const logEl = $('log')
 function addLog(e) {
   const li = el('li')
@@ -1055,7 +1303,9 @@ es.onmessage = ev => {
   else if (msg.type === 'toolbox') { toolbox = msg.toolbox; renderToolbox() }
   else if (msg.type === 'stats') { stats = msg.stats || {}; if (cardFor) renderCard() }
   else if (msg.type === 'report') setReport(msg.report)
+  else if (msg.type === 'settings') { if (!keyBusy) { settings = msg.settings; if (!$('botsView').hidden) renderBots() } }
 }
+loadSettings()
 es.onerror = () => setStatus('Lost the connection to the building. Is node company.mjs still running?', true)
 </script>
 </body>

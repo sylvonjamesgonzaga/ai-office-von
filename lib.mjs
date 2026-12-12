@@ -6,6 +6,7 @@ import { join, dirname } from 'node:path'
 import { homedir, tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
+import { parseRef, provider, keyOf, baseUrl, cachedModels } from './providers.mjs'
 
 export const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -49,8 +50,14 @@ export async function office(event) {
   }
 }
 
-// ---------- OmniRoute ----------
+// ---------- AI providers (OmniRoute is one of them, and optional) ----------
 export function hasApiKey() { return !!API_KEY }
+
+// Models that just answered "too many requests" rest for a minute; the office
+// skips them meanwhile so another bot covers.
+const cooling = new Map()
+export const coolingLeft = ref => Math.max(0, (cooling.get(ref) || 0) - Date.now())
+export const isCooling = ref => coolingLeft(ref) > 0
 
 // Free models stop at a small default length unless asked for more, which cut
 // workers' files off mid-line. Ask for a long reply; if the model still stops
@@ -59,19 +66,25 @@ export const MAX_TOKENS = Number(process.env.CHAT_MAX_TOKENS || 16000)
 export const MAX_CONTINUES = Number(process.env.CHAT_MAX_CONTINUES || 3)
 const CONTINUE_ASK = 'You were cut off. Continue exactly where you stopped: no repeat, no preamble, no summary. If you were inside a code block, keep writing inside it.'
 
-async function chatOnce(model, messages, timeoutMs, maxTokens) {
+async function chatOnce(target, messages, timeoutMs, maxTokens) {
+  const { url, key, model, ref } = target
   let res
   try {
-    res = await fetch(`${OMNI}/chat/completions`, {
+    res = await fetch(`${url}/chat/completions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${API_KEY}` },
+      headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: `Bearer ${key}` } : {}) },
       body: JSON.stringify({ model, messages, stream: false, ...(maxTokens ? { max_tokens: maxTokens } : {}) }),
       signal: AbortSignal.timeout(timeoutMs),
     })
   } catch (err) {
-    throw new ModelError(err.name === 'TimeoutError' ? `timeout after ${timeoutMs} ms` : `network: ${err.message}`)
+    throw new ModelError(err.name === 'TimeoutError' ? `timeout after ${timeoutMs} ms` : `network: ${err.cause?.code || err.message}`)
   }
   const text = await res.text()
+  if (res.status === 429) {
+    const wait = Math.min(600, Number(res.headers.get('retry-after')) || 60)
+    cooling.set(ref, Date.now() + wait * 1000)
+    throw new ModelError(`HTTP 429 (busy, resting ${wait} s): ${text.slice(0, 120)}`)
+  }
   if (!res.ok) throw new ModelError(`HTTP ${res.status}: ${text.slice(0, 160)}`)
   let body
   try { body = JSON.parse(text) } catch { throw new ModelError('response was not JSON') }
@@ -81,19 +94,36 @@ async function chatOnce(model, messages, timeoutMs, maxTokens) {
   return { content: typeof content === 'string' ? content : '', finish: choice.finish_reason, tokens: body.usage?.total_tokens || 0 }
 }
 
-export async function chat(model, system, user, timeoutMs = TIMEOUT_MS) {
+// ref: "<provider>::<model>" or a bare OmniRoute model name (see providers.mjs).
+// Paid models are refused unless opts.allowPaid; the Claude provider runs on
+// your Claude plan through the CLI (claudeCli, below).
+export async function chat(ref, system, user, timeoutMs = TIMEOUT_MS, opts = {}) {
+  const { provider: pid, model } = parseRef(ref)
+  const p = provider(pid)
+  if (!p) throw new ModelError(`unknown provider "${pid}"`)
+  if (!opts.allowPaid) {
+    const known = cachedModels(pid)?.list.find(m => m.id === model)
+    if (p.free === 'none' || (known && !known.free)) throw new ModelError('refused: paid model, and paid models are off in the settings')
+  }
+  if (p.kind === 'claude') {
+    const r = await claudeCli(model, system, user, Math.max(timeoutMs, 300000))
+    return { content: r.content, tokens: 0, parts: 1, truncated: false }
+  }
+  const key = pid === 'omniroute' ? (keyOf(p) || API_KEY) : keyOf(p)
+  if (!p.keyless && !key) throw new ModelError(`${p.name} has no key (add it in Bots & keys)`)
+  const target = { url: baseUrl(p), key, model, ref }
   const messages = [{ role: 'system', content: system }, { role: 'user', content: user }]
   let r
-  try { r = await chatOnce(model, messages, timeoutMs, MAX_TOKENS) } catch (err) {
+  try { r = await chatOnce(target, messages, timeoutMs, MAX_TOKENS) } catch (err) {
     // some providers refuse a max_tokens above their own limit: retry with their default
     if (!(err instanceof ModelError) || !/HTTP 4\d\d/.test(err.message) || !/token/i.test(err.message)) throw err
-    r = await chatOnce(model, messages, timeoutMs, 0)
+    r = await chatOnce(target, messages, timeoutMs, 0)
   }
   if (!r.content.trim()) throw new ModelError('empty response')
   let content = r.content, tokens = r.tokens, parts = 1
   while (r.finish === 'length' && parts <= MAX_CONTINUES) {
     messages.push({ role: 'assistant', content: r.content }, { role: 'user', content: CONTINUE_ASK })
-    try { r = await chatOnce(model, messages, timeoutMs, MAX_TOKENS) } catch { break } // keep what we have
+    try { r = await chatOnce(target, messages, timeoutMs, MAX_TOKENS) } catch { break } // keep what we have
     if (!r.content.trim()) break
     content += r.content; tokens += r.tokens; parts++
   }

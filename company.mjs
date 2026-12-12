@@ -24,7 +24,8 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { join, normalize, extname } from 'node:path'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
-import { HERE, office, chat, claudeCli, claudeAgent, AGENT_BUILTINS, checkSubscription, extractJson, ModelError, hasApiKey, sleep } from './lib.mjs'
+import { HERE, office, chat, claudeCli, claudeAgent, AGENT_BUILTINS, checkSubscription, extractJson, ModelError, isCooling, sleep } from './lib.mjs'
+import { PROVIDERS, provider, parseRef, makeRef, saveKey, fetchModels, cachedModels, guessDepartment, SKILL_FOR, loadRoster, saveRoster, botName, usable, isPaid, publicProviders } from './providers.mjs'
 
 const PORT = Number(process.env.COMPANY_PORT || 3335)
 const TOKEN_FILE = join(HERE, '.company-token')
@@ -33,6 +34,13 @@ const PACE_MS = Number(process.env.COMPANY_PACE_MS || 1200) // lets the walks sh
 const DEPTS = CFG.departments
 const deptName = id => DEPTS.find(d => d.id === id)?.name || id
 
+// Worker bots: the models switched on in Bots & keys (office-roster.json).
+// On the first start they are the workers from company.json (OmniRoute models),
+// if OmniRoute is set up; otherwise the office starts with no bots.
+let roster = loadRoster(process.env.OMNIROUTE_API_KEY ? CFG.workers : [])
+const workers = () => roster.bots.filter(b => b.on).map(b => ({ ...b, model: b.ref, skill: b.skill || SKILL_FOR[b.department] || 'general tasks' }))
+const workerRoom = w => ({ id: w.id, role: 'Worker', department: w.department, name: w.id, model: w.ref, skill: w.skill, provider: w.provider, status: 'idle', line: 'Free' })
+
 // ---------------------------------------------------------------- state
 const rooms = {
   ceo: { id: 'ceo', role: 'CEO', name: 'You', model: 'human', status: 'idle', line: 'Tell Sonnet what you need' },
@@ -40,7 +48,7 @@ const rooms = {
   adviser: { id: 'adviser', role: 'Adviser', name: CFG.adviser.label, model: CFG.adviser.model, status: 'idle', line: 'Advises Sonnet' },
 }
 for (const d of DEPTS) rooms[`${d.id}-lead`] = { id: `${d.id}-lead`, role: 'Department Lead', department: d.id, name: d.lead.label, agent: d.lead.agent, model: d.lead.model, status: 'idle', line: `Leads ${d.name}` }
-for (const w of CFG.workers) rooms[w.id] = { id: w.id, role: 'Worker', department: w.department, name: w.id, model: w.model, skill: w.skill, status: 'idle', line: 'Free' }
+for (const w of workers()) rooms[w.id] = workerRoom(w)
 
 // Department leads are agency agents installed in Claude Code (~/.claude/agents/<agent>.md,
 // from msitarzewski/agency-agents): their persona becomes the system prompt.
@@ -120,16 +128,18 @@ async function officeDone(roomId, result) {
 const leaderCfg = id => id === 'adviser' ? CFG.adviser : id === 'lead' ? CFG.lead : DEPTS.find(d => `${d.id}-lead` === id).lead
 async function callLeader(roomId, system, user, line) {
   const cfg = leaderCfg(roomId)
-  const chain = [{ engine: cfg.engine, model: cfg.model }, ...cfg.fallback.map(model => ({ engine: 'omniroute', model }))]
+  const spares = [...new Set([...cfg.fallback, ...workers().map(w => w.ref)])]
+    .filter(ref => parseRef(ref).provider !== 'claude' && usable(ref, roster) && !isCooling(ref))
+  const chain = [{ engine: cfg.engine, model: cfg.model }, ...spares.map(model => ({ engine: 'model', model }))]
   for (const step of chain) {
     setRoom(roomId, { status: 'working', model: step.model, line })
     await officeWork(roomId, `thinking on ${step.model}`)
     try {
       const t0 = Date.now()
-      const r = step.engine === 'claude' ? await claudeCli(step.model, system, user) : await chat(step.model, system, user)
+      const r = step.engine === 'claude' ? await claudeCli(step.model, system, user) : await chat(step.model, system, user, undefined, { allowPaid: roster.allowPaid })
       const ms = Date.now() - t0
       if (r.model && step.engine === 'claude') setRoom(roomId, { model: r.model })
-      log(`answered on ${r.model || step.model} in ${(ms / 1000).toFixed(1)} s${step.engine === 'claude' ? ' (Pro plan)' : ' (free)'}`, rooms[roomId].name)
+      log(`answered on ${r.model || step.model} in ${(ms / 1000).toFixed(1)} s${step.engine === 'claude' ? ' (Pro plan)' : isPaid(step.model, roster) ? ' (paid)' : ' (free)'}`, rooms[roomId].name)
       return r.content
     } catch (err) {
       const msg = err instanceof ModelError ? err.message : `unexpected: ${err.message}`
@@ -152,16 +162,24 @@ function junkReason(text) {
   return null
 }
 
-// Workers: own model, then the shared spare models.
+// Workers: own model, then the department's other bots, every other bot, then
+// the spare models. Paid models only when they are allowed; a model that is
+// resting after "too many requests" is skipped while others can cover.
 async function callWorker(workerId, system, user, title) {
-  const w = CFG.workers.find(x => x.id === workerId)
+  const ws = workers()
+  const w = ws.find(x => x.id === workerId) || { id: workerId, ref: rooms[workerId]?.model, department: rooms[workerId]?.department }
+  const all = [...new Set([w.ref, ...ws.filter(x => x.department === w.department).map(x => x.ref), ...ws.map(x => x.ref), ...CFG.spareModels])]
+    .filter(ref => ref && usable(ref, roster))
+  const awake = all.filter(ref => !isCooling(ref))
+  const chain = awake.length ? awake : all
+  if (!chain.length) throw new Error(`${workerId}: no model is set up (add a key in Bots & keys)`)
   let cutOff = null // a reply still cut off after continuing: used only if no model does better
-  for (const model of [w.model, ...CFG.spareModels.filter(m => m !== w.model)]) {
+  for (const model of chain) {
     setRoom(workerId, { status: 'working', model, line: title })
     await officeWork(workerId, `calling ${model}`)
     try {
       const t0 = Date.now()
-      const r = await chat(model, system, user)
+      const r = await chat(model, system, user, undefined, { allowPaid: roster.allowPaid })
       const junk = junkReason(r.content)
       if (junk) { scoreModel(model, 'junk'); throw new ModelError(junk) }
       if (r.truncated) { // some free providers cap the length: a cut-off file is never right, try a model that can finish
@@ -184,18 +202,18 @@ async function callWorker(workerId, system, user, title) {
 }
 
 // ---------------------------------------------------------------- prompts
-const deptList = DEPTS.map(d => `- ${d.id}: ${d.name} (${d.about}); lead: ${d.lead.label}; workers: ${CFG.workers.filter(w => w.department === d.id).map(w => `${w.id} (${w.skill})`).join(', ')}`).join('\n')
+const deptList = () => DEPTS.map(d => `- ${d.id}: ${d.name} (${d.about}); lead: ${d.lead.label}; workers: ${workers().filter(w => w.department === d.id).map(w => `${w.id} (${w.skill})`).join(', ') || 'none of its own (bots from other departments help)'}`).join('\n')
 const TASKS_JSON = '"tasks": [{"title": "short title", "brief": "what to produce and the acceptance criteria", "department": "<department id>"}]'
 const P = {
-  leadPlan: `You are Sonnet, Team Lead of a small AI company. The CEO talks to you directly. Split the CEO's goal into 1 to 6 independent tasks and give each task to the best department. Each task must be small enough for one free AI model to finish in a single reply of at most about 300 lines. For code: one task per file (or two small related files), with the file name in the title; never one task for a whole app. In each brief, state the exact interfaces the task must match (file names, function names, routes, field names) so files written by different workers fit together.\nDepartments:\n${deptList}\nReply with JSON only, no prose: {"reply": "one or two plain sentences to the CEO about your plan", "summary": "one sentence", ${TASKS_JSON}}`,
-  adviser: `You are Opus, the adviser of the Team Lead (Sonnet) at a small AI company. Check Sonnet's plan for the CEO's goal: missing pieces, risks, a better split, or the wrong department. Keep 1 to 6 tasks, each finishable in one reply of at most about 300 lines (code: one file per task), and only these departments:\n${deptList}\nReply with JSON only: {"advice": "two to four short sentences to Sonnet", ${TASKS_JSON}} (tasks = the plan after your advice; repeat it unchanged if it is already good)`,
+  get leadPlan() { return `You are Sonnet, Team Lead of a small AI company. The CEO talks to you directly. Split the CEO's goal into 1 to 6 independent tasks and give each task to the best department. Each task must be small enough for one free AI model to finish in a single reply of at most about 300 lines. For code: one task per file (or two small related files), with the file name in the title; never one task for a whole app. In each brief, state the exact interfaces the task must match (file names, function names, routes, field names) so files written by different workers fit together.\nDepartments:\n${deptList()}\nReply with JSON only, no prose: {"reply": "one or two plain sentences to the CEO about your plan", "summary": "one sentence", ${TASKS_JSON}}` },
+  get adviser() { return `You are Opus, the adviser of the Team Lead (Sonnet) at a small AI company. Check Sonnet's plan for the CEO's goal: missing pieces, risks, a better split, or the wrong department. Keep 1 to 6 tasks, each finishable in one reply of at most about 300 lines (code: one file per task), and only these departments:\n${deptList()}\nReply with JSON only: {"advice": "two to four short sentences to Sonnet", ${TASKS_JSON}} (tasks = the plan after your advice; repeat it unchanged if it is already good)` },
   worker: id => `You are ${id}, a worker at an AI company. Do the task completely and concretely. Hand in the deliverable itself (for code: the complete file in one code block), with at most a few lines of notes; no long explanations. Use Markdown. No placeholders, no questions back.`,
   deptRole: (d, team) => `\n\n---\nRight now you lead the ${d.name} department of an AI company. Your team of free AI models: ${team}. You do not do the work yourself: you brief a worker so they can do it in one reply, and you check what they hand in before it goes to the Team Lead (Sonnet).`,
   deptBrief: 'Sonnet gave your department this task. Write the brief for your worker: exact deliverable, format, length, acceptance criteria, pitfalls to avoid. Reply with JSON only: {"brief": "..."}',
   deptReview: 'Your worker handed in the work below. Check it against the task and your brief. APPROVE only if it is complete and correct; otherwise REDO with specific feedback the worker can act on in one reply. Also score it from 1 (useless) to 10 (perfect). Reply with JSON only: {"verdict": "APPROVE" or "REDO", "score": 1-10, "feedback": "short, specific"}',
   sonnetChat: vault => `You are Sonnet, Team Lead of the CEO's AI Company, shown to the CEO as a pixel-art office building. The CEO (the user) talks to you in the office chat; this is a chat, not a coding session.
 Your company: Opus advises you; department leads (agency agents) brief and check free AI workers:
-${deptList}
+${deptList()}
 You have the CEO's own Claude Code toolbox: their claude.ai connectors (Gmail, Google Drive, Sheets, Calendar, Canva, Figma, Vercel, Supabase and more), plugins, skills (Skill tool), subagents (Task tool), web search, and OmniBrain, the MCP server for the CEO's Obsidian vault (search_memory, read_memory, create_memory, update_memory, list_projects, get_project_context).${vault ? ` You can also read the vault's files directly in ${vault}.` : ''}
 Rules:
 - Always write in English, short and plain, no headings for short answers.
@@ -422,6 +440,7 @@ async function sonnetTurn(text) {
 
 // ---------------------------------------------------------------- one company run
 async function runCompany(goal, presetPlan, opts = {}) {
+  if (!workers().length) throw new Error('No worker bots are switched on. Open Bots & keys and turn on at least one model.')
   const runId = new Date().toISOString().replace(/[:.]/g, '-')
   const dir = join(HERE, 'results', 'company', runId)
   mkdirSync(dir, { recursive: true })
@@ -493,9 +512,11 @@ async function runCompany(goal, presetPlan, opts = {}) {
   //    and hands the result to Sonnet.
   setRun({ phase: 'working' })
   const busy = {}
+  const ws = workers()
   state.tasks = plan.tasks.map((t, i) => {
-    const team = CFG.workers.filter(w => w.department === t.department)
-    const worker = [...team].sort((a, b) => (busy[a.id] || 0) - (busy[b.id] || 0) || passRate(b.model) - passRate(a.model))[0]?.id || CFG.workers[i % CFG.workers.length].id
+    const team = ws.filter(w => w.department === t.department)
+    const pool = team.length ? team : ws // a department without bots borrows from the others
+    const worker = [...pool].sort((a, b) => (busy[a.id] || 0) - (busy[b.id] || 0) || passRate(b.model) - passRate(a.model))[0]?.id || ws[i % ws.length].id
     busy[worker] = (busy[worker] || 0) + 1
     return { index: i, title: t.title, brief: t.brief, department: t.department, lead: `${t.department}-lead`, worker, status: 'pending' }
   })
@@ -506,7 +527,7 @@ async function runCompany(goal, presetPlan, opts = {}) {
 
   const deptSystem = dId => {
     const d = DEPTS.find(x => x.id === dId)
-    return persona(d.lead.agent) + P.deptRole(d, CFG.workers.filter(w => w.department === dId).map(w => `${w.id} (${w.skill})`).join(', '))
+    return persona(d.lead.agent) + P.deptRole(d, workers().filter(w => w.department === dId).map(w => `${w.id} (${w.skill})`).join(', ') || 'bots borrowed from other departments')
   }
   const doWork = async (task, feedback) => {
     await memo(task.lead, task.worker, feedback ? 'Redo' : task.title)
@@ -542,7 +563,7 @@ async function runCompany(goal, presetPlan, opts = {}) {
       setRoom(task.lead, { status: 'idle', line: `Waiting for ${task.worker}` })
       await doWork(task)
       if (task.failed) { // the other worker in the department tries once
-        const other = CFG.workers.find(w => w.department === task.department && w.id !== task.worker)
+        const other = workers().find(w => w.department === task.department && w.id !== task.worker) || workers().find(w => w.id !== task.worker)
         if (other) { log(`${task.title}: ${task.worker} -> ${other.id}`, rooms[task.lead].name); task.worker = other.id; await doWork(task) }
       }
       // Review, send back with feedback, review the redo again: up to MAX_REDOS
@@ -611,8 +632,72 @@ async function runCompany(goal, presetPlan, opts = {}) {
   log(`Run finished. Files: results/company/${runId}`)
 }
 
-// ---------------------------------------------------------------- HTTP server
+// ---------------------------------------------------------------- Bots & keys
+// Keys go to the gitignored .env and never come back to the page (only "gsk_…f3a9").
 const busyRun = () => state.run && !['done', 'failed'].includes(state.run.phase)
+const settingsView = () => ({
+  providers: publicProviders().map(p => p.models ? { ...p, models: { ...p.models, list: p.models.list.map(m => ({ ...m, dept: guessDepartment(m, DEPTS) })) } } : p),
+  allowPaid: roster.allowPaid,
+  bots: roster.bots,
+  departments: DEPTS.map(d => ({ id: d.id, name: d.name })),
+  busy: !!busyRun(),
+})
+function applyRoster() { // save, then rebuild the worker rooms and redraw the building
+  saveRoster(roster)
+  const on = workers()
+  const ids = new Set(on.map(w => w.id))
+  for (const [id, r] of Object.entries(rooms)) if (r.role === 'Worker' && !ids.has(id)) delete rooms[id]
+  for (const w of on) rooms[w.id] = { ...workerRoom(w), ...(rooms[w.id] ? { status: rooms[w.id].status, line: rooms[w.id].line } : {}) }
+  broadcast({ type: 'snapshot', state: { ...state, toolbox: publicToolbox() } })
+  broadcast({ type: 'settings', settings: settingsView() })
+}
+async function settingsAction(path, data) { // -> [status, body]
+  const p = provider(String(data.provider || ''))
+  if (path === '/settings/paid') {
+    roster.allowPaid = !!data.allow
+    if (!roster.allowPaid) for (const b of roster.bots) if (b.paid) b.on = false
+    log(roster.allowPaid ? 'Paid models are allowed now: they cost money when they work.' : 'Paid models are off again.', 'CEO')
+    applyRoster()
+    return [200, settingsView()]
+  }
+  if (!p) return [400, { error: 'Unknown provider.' }]
+  if (path === '/settings/key') {
+    try { saveKey(p.id, data.key) } catch (err) { return [400, { error: err.message }] }
+    log(data.key ? `Key saved for ${p.name}` : `Key removed for ${p.name}`, 'CEO')
+    if (!data.key) { broadcast({ type: 'settings', settings: settingsView() }); return [200, settingsView()] }
+    try { const m = await fetchModels(p.id); log(`${p.name}: ${m.list.filter(x => x.free).length} free models found`) }
+    catch (err) { return [200, { ...settingsView(), error: err.message, errorFor: p.id }] }
+    broadcast({ type: 'settings', settings: settingsView() })
+    return [200, settingsView()]
+  }
+  if (path === '/settings/models') {
+    try { await fetchModels(p.id) } catch (err) { return [200, { ...settingsView(), error: err.message, errorFor: p.id }] }
+    return [200, settingsView()]
+  }
+  if (path === '/settings/bot') {
+    if (busyRun()) return [409, { error: 'The team is working. Change the bots when the run is done.' }]
+    const model = String(data.model || '')
+    const ref = makeRef(p.id, model)
+    const info = cachedModels(p.id)?.list.find(m => m.id === model) || { id: model, free: p.free !== 'none' }
+    let bot = roster.bots.find(b => b.ref === ref)
+    const dept = DEPTS.some(d => d.id === data.department) ? data.department : null
+    if (data.on && !info.free && !roster.allowPaid) return [409, { error: 'This model costs money. Turn on "Allow paid models" first.' }]
+    if (!bot) {
+      if (!data.on && !dept) return [200, settingsView()]
+      const department = dept || guessDepartment(info, DEPTS)
+      bot = { id: botName(model, new Set([...roster.bots.map(b => b.id), ...Object.keys(rooms).filter(id => rooms[id].role !== 'Worker')])), ref, provider: p.id, model, name: info.name || model, department, skill: SKILL_FOR[department] || 'general tasks', paid: !info.free, on: false }
+      roster.bots.push(bot)
+    }
+    if (dept && dept !== bot.department) { bot.department = dept; bot.skill = SKILL_FOR[dept] || bot.skill }
+    if (typeof data.on === 'boolean') bot.on = data.on
+    log(`${bot.id} (${p.name}) ${bot.on ? `is on, in ${deptName(bot.department)}` : 'is off'}`, 'CEO')
+    applyRoster()
+    return [200, settingsView()]
+  }
+  return [404, { error: 'not found' }]
+}
+
+// ---------------------------------------------------------------- HTTP server
 function startRun(goal, plan, opts) {
   runCompany(goal, plan, opts).catch(err => {
     log(`Run stopped: ${err.message}`)
@@ -655,6 +740,20 @@ function startServer() {
       return
     }
     if (req.method === 'GET' && url.pathname === '/toolbox') return json(res, 200, publicToolbox())
+    if (url.pathname === '/settings' || url.pathname.startsWith('/settings/')) {
+      if (req.headers['x-company-token'] !== token) return json(res, 401, { error: 'bad token' })
+      if (req.method === 'GET' && url.pathname === '/settings') return json(res, 200, settingsView())
+      if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
+      let body = ''
+      req.on('data', d => { body += d; if (body.length > 20_000) req.destroy() })
+      req.on('end', async () => {
+        let data
+        try { data = JSON.parse(body || '{}') } catch { return json(res, 400, { error: 'invalid JSON' }) }
+        try { const [code, out] = await settingsAction(url.pathname, data); json(res, code, out) }
+        catch (err) { json(res, 500, { error: err.message }) }
+      })
+      return
+    }
     if (req.method === 'POST' && ['/goal', '/message', '/approve', '/toolbox/scan'].includes(url.pathname)) {
       if (req.headers['x-company-token'] !== token) return json(res, 401, { error: 'bad token' })
       let body = ''
@@ -688,7 +787,9 @@ function startServer() {
   })
   server.listen(PORT, '127.0.0.1', () => {
     console.log(`AI Company building: http://127.0.0.1:${PORT}/`)
-    if (!hasApiKey()) console.warn('OMNIROUTE_API_KEY is not set: workers will fail. Put it in .env')
+    const ready = workers().filter(w => usable(w.ref, roster))
+    if (!ready.length) console.warn('No worker bot is ready: open Bots & keys in the building, add a free key and switch on some models.')
+    else console.log(`${ready.length} worker bot(s) ready: ${ready.map(w => w.id).join(', ')}`)
     checkSubscription().then(s => console.log(s.ok
       ? `Opus/Sonnet run on your Claude ${s.plan} subscription (no API billing).`
       : `Opus/Sonnet disabled, they could cost money: ${s.why}. Free models stand in.`))

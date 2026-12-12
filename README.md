@@ -10,8 +10,11 @@ You watch the bots walk between rooms while they work.
 It costs nothing to run if you use a Claude Pro or Max plan and free models:
 
 - **Claude models** run through the Claude Code CLI (`claude -p`) on your own Claude plan.
-- **Worker models** are free models served by [OmniRoute](https://www.npmjs.com/package/omniroute)
-  on your own computer.
+- **Worker bots** are free AI models. Add your free keys in the office (**Bots & keys**) and
+  switch on the models you want: Groq, OpenRouter, Google Gemini, Cerebras, Mistral, Ollama on
+  your own PC, or [OmniRoute](https://www.npmjs.com/package/omniroute) if you use it.
+- **Paid models** (OpenAI, DeepSeek, paid OpenRouter models) stay locked until you turn on
+  "Allow paid models". They cost money every time they work.
 
 ## What you need
 
@@ -22,23 +25,18 @@ It costs nothing to run if you use a Claude Pro or Max plan and free models:
   npm install -g @anthropic-ai/claude-code
   claude
   ```
-- OmniRoute, with at least one free provider connected (for example OpenRouter free models or Groq):
-  ```powershell
-  npm install -g omniroute
-  omniroute
-  ```
-  Open http://localhost:20128, connect your free providers, and create an API key.
+- At least one free AI key, for example from [Groq](https://console.groq.com/keys) or
+  [OpenRouter](https://openrouter.ai/settings/keys). OmniRoute is optional.
 
 ## Set up
 
 1. Download this repository (Code > Download ZIP) and unzip it, or clone it.
-2. In the folder, copy `.env.example` to `.env`.
-3. Put your OmniRoute API key in `.env`:
-   ```
-   OMNIROUTE_API_KEY=your-key-here
-   ```
-   `.env` is in `.gitignore`. Never commit it or share it.
-4. Optional: to also save reports in an Obsidian vault, add `OFFICE_VAULT=C:\path\to\your\vault`.
+2. Start the office (see Run), click **Bots & keys** at the top, pick a provider, paste your key
+   and switch on the models you want. Each one becomes a bot in the department that suits it
+   (code models in Engineering, reasoning models in Research & Planning, the rest in Content);
+   you can move it to another department.
+3. Keys are saved only on your PC, in `.env`, which is in `.gitignore`. Never commit it or share it.
+4. Optional: to also save reports in an Obsidian vault, add `OFFICE_VAULT=C:\path\to\your\vault` to `.env`.
 
 ## Run
 
@@ -48,7 +46,7 @@ Double-click `launch.vbs`, or run:
 powershell -ExecutionPolicy Bypass -File .\launch.ps1
 ```
 
-The launcher starts OmniRoute if it is not running, then starts the office on
+The launcher starts OmniRoute if it is installed and not running, then starts the office on
 http://127.0.0.1:3335 and opens it in its own window. To stop it, run `stop-office.ps1`.
 
 You can also give goals from a terminal while the office runs:
@@ -59,10 +57,10 @@ node company.mjs goal "Write a small Python tip calculator"
 
 ## Change the team
 
-Edit `company.json`:
+Worker bots are set in **Bots & keys** and saved in `office-roster.json` (not committed).
+The rest is in `company.json`:
 
-- `workers`: the free models, which department each works in, and what each is good at
-- `spareModels`: models to try when a worker's model fails or is rate limited
+- `spareModels`: OmniRoute models to try when every bot's model fails or is rate limited
 - `departments`: the department leads and the Claude model each uses
 
 Department leads use an agent persona from `~/.claude/agents/<agent>.md` when you have one
@@ -74,7 +72,8 @@ Without one, they use a short default persona.
 | Path | What it is |
 | --- | --- |
 | `company.mjs` | The office server and the team's workflow |
-| `lib.mjs` | Calls to OmniRoute and to the Claude Code CLI |
+| `lib.mjs` | Calls to the AI providers and to the Claude Code CLI |
+| `providers.mjs` | The providers, keys, model lists and worker bots |
 | `building/` | The building page and its pixel art |
 | `bridge.mjs` | Older pipeline that shows runs in Claude Office |
 | `launch.ps1`, `launch.vbs`, `stop-office.ps1` | Start and stop scripts |

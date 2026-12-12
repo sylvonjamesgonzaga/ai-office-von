@@ -12,3 +12,5 @@ workspace/
 toolbox.json
 model-stats.json
 node_modules/
+office-roster.json
+models-cache.json
